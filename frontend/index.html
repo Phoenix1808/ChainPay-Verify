@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ChainPay Verify</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .card {
+      background: #020617;
+      padding: 30px;
+      border-radius: 10px;
+      width: 350px;
+      text-align: center;
+      box-shadow: 0 0 10px rgba(0,255,255,0.3);
+    }
+    button {
+      padding: 10px 20px;
+      border: none;
+      background: cyan;
+      font-size: 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+    .output {
+      margin-top: 15px;
+      font-size: 14px;
+      word-wrap: break-word;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>ChainPay Verify</h2>
+  <button onclick="connectWallet()">Connect Wallet</button>
+  <p id="wallet"></p>
+
+  <button onclick="pay()">Pay 0.001 ETH</button>
+
+  <div class="output" id="status"></div>
+</div>
+<script>
+const CONTACT_ADDRESS = "0x8ac9A051aa0DA68EA464ffAD90A4360a2585010F";
+const ABI =[
+    {
+        "inputs": [],
+        "name": "pay",
+        "outputs": [],
+        "stateMutability": "payable",
+        "type": "function"
+    }
+];
+
+let signer,provider,contract;
+
+async function connectWallet(){
+    console.log("Connect wallet clicked");
+
+    if(!window.ethereum) { 
+        alert("Install MetaMask");
+        return 
+    }
+
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+
+    signer = await provider.getSigner();
+    const address = await signer.getAddress();
+
+    console.log("Wallet: ",address)
+
+    document.getElementById("wallet").innerText = "Connected: " + address;
+    
+    contract = new ethers.Contract(CONTACT_ADDRESS,ABI,signer);
+
+    console.log("Contract Initialized");
+}
+
+async function pay(){
+    if(!contract) return alert("Connect Wallet First");
+    document.getElementById("status").innerText = "Sending Payment..";
+    const tx = await contract.pay({
+        value : ethers.utils.parseEther("0.001")
+    });
+
+    document.getElementById("status").innerText = "Transaction sent. Waiting for confirmation"
+    await tx.wait();
+
+    document.getElementById("status").innerText = "Payment Success\nTxHash: " + tx.hash;
+
+    verifyBackend(tx.hash);
+}
+
+async function verifyBackend(txHash){
+   const res = await fetch("http://localhost:5000/verify-payment",{
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+        txHash,
+        contactAddress: CONTACT_ADDRESS
+    })
+   })
+
+   const data = await res.json();
+
+   if(data.success){
+    document.getElementById("status").innerText += "\n\nBackend Verification: SUCCESS";
+   } else {
+    document.getElementById("status").innerText += "\n\nBackend Verification: FAILED"
+   }
+}
+</script>
+</body>
+</html>
