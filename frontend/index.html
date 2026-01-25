@@ -88,26 +88,58 @@ async function connectWallet(){
 }
 
 async function pay(){
-    if(!contract) return alert("Connect Wallet First");
-    document.getElementById("status").innerText = "Sending Payment..";
-    const tx = await contract.pay({
-        value : ethers.utils.parseEther("0.001")
+
+  if(!signer) return alert("Connect Wallet First");
+
+  try {
+    document.getElementById("status").innerText = "Creating Order...";
+
+    const wallet = await signer.getAddress();
+
+    const res = await fetch("http://localhost:5000/create-order",{
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        walletAddress: wallet,
+        amount: 0.001
+      })
     });
 
-    document.getElementById("status").innerText = "Transaction sent. Waiting for confirmation"
+    const data = await res.json();
+
+    if(!data.success){
+      return alert("Order Creation Failed");
+    }
+
+    const orderId = data.orderId;
+
+    document.getElementById("status").innerText = "Order Created. Sending Payment...";
+
+    const tx = await contract.pay({
+      value: ethers.utils.parseEther("0.001")
+    });
+
     await tx.wait();
 
-    document.getElementById("status").innerText = "Payment Success\nTxHash: " + tx.hash;
+    document.getElementById("status").innerText =
+      "Payment Success\nTxHash: " + tx.hash;
 
-    verifyBackend(tx.hash);
+    verifyBackend(tx.hash, orderId);
+
+  } catch(err){
+    console.error(err);
+    alert("Payment flow failed. Check console.");
+  }
 }
 
-async function verifyBackend(txHash){
+
+async function verifyBackend(txHash , orderId){
    const res = await fetch("http://localhost:5000/verify-payment",{
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify({
         txHash,
+        orderId,
         contactAddress: CONTACT_ADDRESS
     })
    })
@@ -115,7 +147,7 @@ async function verifyBackend(txHash){
    const data = await res.json();
 
    if(data.success){
-    document.getElementById("status").innerText += "\n\nBackend Verification: SUCCESS";
+    document.getElementById("status").innerText += "\n\nBackend Verification: SUCCESS \nOrder ID: " + orderId + "\nTx: " + txHash;
    } else {
     document.getElementById("status").innerText += "\n\nBackend Verification: FAILED"
    }

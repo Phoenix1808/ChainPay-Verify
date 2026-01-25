@@ -1,7 +1,15 @@
 const express = require("express");
 const cors = require("cors");
+const mongoose = require("mongoose");
 const {ethers} = require("ethers");
+const Order = require("./models/order");
+const crypto = require("crypto");
+
 require("dotenv").config();
+
+mongoose.connect(process.env.MONGO_URI)
+.then(() => console.log("MongoDB Connected"))
+.catch(err => console.log("Mongo Error:", err));
 
 const app = express();
 app.use(cors()); //CORS => Cross-Origin Resource Sharing
@@ -17,10 +25,18 @@ app.get("/",(req,res )=>{
 //Verify Payment API
 app.post("/verify-payment",async(req,res)=>{
     try{
-        const {txHash,contactAddress} = req.body;
-        if(!txHash || !contactAddress){
+        const {txHash,orderId,contactAddress} = req.body;
+        if(!txHash || !contactAddress ){
             return res.status(400).json({error: "txHash and ContactAddress Required"});
         }
+
+        const order = await Order.findOne({orderId});
+        if(!order){
+            return res.status(404).json({error: "Order Not Found"})
+        }
+        order.txHash = txHash;
+        order.status = "SUCCESS";
+         await order.save()
 
         //1.Fetch Tx
         const tx = await provider.getTransaction(txHash);
@@ -54,6 +70,33 @@ app.post("/verify-payment",async(req,res)=>{
         res.status(500).json({error: "Internal Server Error"});
     }
 })
+
+app.post("/create-order",async(req,res)=>{
+    try{
+        const{walletAddress,amount} = req.body;
+        if(!walletAddress || !amount){
+         return res.status(400).json({error:"WalletAddress and Amount Field Mandatory"})
+        }
+        const orderId = crypto.randomBytes(8).toString("hex");
+
+        const order = await Order.create({
+            orderId,
+            walletAddress,
+            amount,
+            status: "PENDING"
+        })
+        res.json({
+            success : true,
+            orderId: order.orderId,
+            amount: order.amount
+        })
+    } catch(err){
+        console.log(err);
+        res.status(500).json({error: "Order Creation Failed"})
+    }
+
+});
+
 const PORT = 5000;
 app.listen(PORT,()=>{
     console.log(`Sever Running on port ${PORT}`);
