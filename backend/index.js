@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const {ethers} = require("ethers");
 const Order = require("./models/order");
 const crypto = require("crypto");
+const order = require("./models/order");
 
 require("dotenv").config();
 
@@ -96,6 +97,20 @@ app.post("/create-order",async(req,res)=>{
     }
 
 });
+
+app.get("/admin/orders",async(req,res)=>{
+    try{
+        const orders = await Order.find().sort({createdAt:-1});
+        res.json({
+            success: true,
+            count: orders.length,
+            orders
+        })
+    } catch(err){
+        console.log(err);
+        res.status(500).json({error: "Failed to fetch orders"})
+    }
+})
 
 const PORT = 5000;
 app.listen(PORT,()=>{
