@@ -54,7 +54,14 @@
 const CONTACT_ADDRESS = "0x8ac9A051aa0DA68EA464ffAD90A4360a2585010F";
 const ABI =[
     {
-        "inputs": [],
+        "inputs": [
+          {
+            "internalType" : "bytes32",
+            "name" : "orderId",
+            "type" : "bytes32"
+          }
+        ],
+        
         "name": "pay",
         "outputs": [],
         "stateMutability": "payable",
