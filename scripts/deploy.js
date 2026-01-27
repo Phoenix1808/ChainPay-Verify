@@ -1,8 +1,8 @@
 const { ethers } = require("hardhat"); 
 
 async function main(){
-    const Payment = await ethers.getContractFactory("Payment");//deployable js object for solidity contract payment
-    const payment = await Payment.deploy(); //sends transaction to blockchain and makes the code live
+    const PaymentGateway = await ethers.getContractFactory("PaymentGateway");//deployable js object for solidity contract payment
+    const payment = await PaymentGateway.deploy(); //sends transaction to blockchain and makes the code live
 
     await payment.deployed(); //ensures contract is fully deployed before using it
 

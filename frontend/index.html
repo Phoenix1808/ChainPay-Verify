@@ -1,41 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="UTF-8">
   <title>ChainPay Verify</title>
   <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
 
   <style>
     body {
-      font-family: Arial, sans-serif;
       background: #0f172a;
-      color: white;
+      font-family: Arial, sans-serif;
       display: flex;
       justify-content: center;
       align-items: center;
       height: 100vh;
+      color: white;
     }
     .card {
       background: #020617;
       padding: 30px;
-      border-radius: 10px;
-      width: 350px;
+      border-radius: 12px;
+      width: 360px;
       text-align: center;
-      box-shadow: 0 0 10px rgba(0,255,255,0.3);
+      box-shadow: 0 0 15px rgba(0,255,255,0.3);
     }
     button {
       padding: 10px 20px;
       border: none;
       background: cyan;
-      font-size: 16px;
       border-radius: 5px;
+      font-size: 16px;
       cursor: pointer;
-      margin-top: 15px;
+      margin-top: 12px;
     }
     .output {
       margin-top: 15px;
       font-size: 14px;
       word-wrap: break-word;
+      white-space: pre-line;
     }
   </style>
 </head>
@@ -45,86 +46,63 @@
   <h2>ChainPay Verify</h2>
   <button onclick="connectWallet()">Connect Wallet</button>
   <p id="wallet"></p>
-
   <button onclick="pay()">Pay 0.001 ETH</button>
-
   <div class="output" id="status"></div>
 </div>
+
 <script>
-const CONTACT_ADDRESS = "0x8ac9A051aa0DA68EA464ffAD90A4360a2585010F";
-const ABI =[
-    {
-        "inputs": [
-          {
-            "internalType" : "bytes32",
-            "name" : "orderId",
-            "type" : "bytes32"
-          }
-        ],
-        
-        "name": "pay",
-        "outputs": [],
-        "stateMutability": "payable",
-        "type": "function"
-    }
+const CONTRACT_ADDRESS = "0x8bDbCA7f2d4377C70b1E3C880b4C3443E466BeB0";
+
+const ABI = [
+  {
+    "inputs": [{ "internalType": "bytes32", "name": "orderId", "type": "bytes32" }],
+    "name": "pay",
+    "outputs": [],
+    "stateMutability": "payable",
+    "type": "function"
+  }
 ];
 
-let signer,provider,contract;
+let signer, provider, contract;
 
-async function connectWallet(){
-    console.log("Connect wallet clicked");
+async function connectWallet() {
+  if (!window.ethereum) return alert("Install MetaMask");
 
-    if(!window.ethereum) { 
-        alert("Install MetaMask");
-        return 
-    }
+  provider = new ethers.providers.Web3Provider(window.ethereum);
+  await provider.send("eth_requestAccounts", []);
 
-    provider = new ethers.providers.Web3Provider(window.ethereum);
-    await provider.send("eth_requestAccounts", []);
+  signer = provider.getSigner();
+  const address = await signer.getAddress();
 
-    signer = await provider.getSigner();
-    const address = await signer.getAddress();
-
-    console.log("Wallet: ",address)
-
-    document.getElementById("wallet").innerText = "Connected: " + address;
-    
-    contract = new ethers.Contract(CONTACT_ADDRESS,ABI,signer);
-
-    console.log("Contract Initialized");
+  document.getElementById("wallet").innerText = "Connected: " + address;
+  contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
 }
 
-async function pay(){
-
-  if(!signer) return alert("Connect Wallet First");
+async function pay() {
+  if (!signer) return alert("Connect Wallet First");
 
   try {
     document.getElementById("status").innerText = "Creating Order...";
 
     const wallet = await signer.getAddress();
 
-    const res = await fetch("http://localhost:5000/create-order",{
+    const res = await fetch("http://localhost:5000/create-order", {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        walletAddress: wallet,
-        amount: 0.001
-      })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ walletAddress: wallet, amount: 0.001 })
     });
 
     const data = await res.json();
-
-    if(!data.success){
-      return alert("Order Creation Failed");
-    }
+    if (!data.success) return alert("Order Creation Failed");
 
     const orderId = data.orderId;
 
-    document.getElementById("status").innerText = "Order Created. Sending Payment...";
+    document.getElementById("status").innerText = "Sending Payment...";
 
-    const tx = await contract.pay({
-      value: ethers.utils.parseEther("0.001")
-    });
+    const tx = await contract.pay(
+      ethers.utils.formatBytes32String(orderId),
+      { value: ethers.utils.parseEther("0.001") }
+    );
 
     await tx.wait();
 
@@ -133,32 +111,39 @@ async function pay(){
 
     verifyBackend(tx.hash, orderId);
 
-  } catch(err){
+  } catch (err) {
     console.error(err);
-    alert("Payment flow failed. Check console.");
+    alert("Payment Failed. Check console.");
   }
 }
 
+async function verifyBackend(txHash, orderId) {
+  console.log("VERIFY DATA =>", txHash, orderId);
 
-async function verifyBackend(txHash , orderId){
-   const res = await fetch("http://localhost:5000/verify-payment",{
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({
-        txHash,
-        orderId,
-        contactAddress: CONTACT_ADDRESS
-    })
-   })
+  for (let i = 0; i < 6; i++) {   // try for ~12 sec
+    const res = await fetch("http://localhost:5000/verify-payment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ txHash, orderId })
+    });
 
-   const data = await res.json();
+    const data = await res.json();
 
-   if(data.success){
-    document.getElementById("status").innerText += "\n\nBackend Verification: SUCCESS \nOrder ID: " + orderId + "\nTx: " + txHash;
-   } else {
-    document.getElementById("status").innerText += "\n\nBackend Verification: FAILED"
-   }
+    if (data.success) {
+      document.getElementById("status").innerText +=
+        "\n\nBackend Verification: SUCCESS\nOrder ID: " + orderId;
+      return;
+    }
+
+    console.log(`Retry ${i + 1}: Waiting for event...`);
+    await new Promise(r => setTimeout(r, 2000));
+  }
+
+  document.getElementById("status").innerText +=
+    "\n\nBackend Verification: FAILED\nReason: Event not confirmed after retries";
 }
+
 </script>
+
 </body>
 </html>
