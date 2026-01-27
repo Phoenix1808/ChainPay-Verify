@@ -71,7 +71,7 @@ Payment Confirmation
 * Git & GitHub
 * Environment Configuration (.env)
 
-### 🔹 Upcoming Extensions
+### 🔹Extensions
 
 * MongoDB (Payment & Order Storage)
 * Order Management System
@@ -113,7 +113,7 @@ Payment Confirmation
 
 ### 🔹 MongoDB Integration
 
-We will extend this project with:
+We extended this project with:
 
 * Payment database storage
 * Order creation APIs
@@ -134,13 +134,25 @@ Create Order → Generate OrderID → User Pays → txHash → Backend Verify �
 * User activity monitoring
 
 ---
+###🔹Commands to Run
 
+* npx hardhat compile
+* npx hardhat run scripts/deploy.js --network sepolia
+* After this above command an Contract Address will be generated in the terminal.Copy that address and replace it with the CONTRACT_ADDRESS in frontend/index.html.
+* node index.js
+* node listener.js
+* Now use live server and open index.html on browser
+* After this ,for live tracking open admin.html on browser for Admin Dashboard.
+
+    **{"The payment can be done at most once with contract_address regenerate the address by repeating the above explained procedure."}** 
 ---
 
 ## 🏆 Final Note
 
-This project represents a **production-grade Web3 payment system architecture**, showcasing real blockchain integration, backend verification, and scalable design principles.
+This project represents a **production-grade Web3 payment system architecture**, showcasing real blockchain integration, backend verification, and scalable design principles with live tracking through live Admin DashBoard.
 
+Thanks a lot if you are reading this :)
+Wish you good luck !! :) :D 
 ---
 
 🚀 Built with passion, blockchain & engineering mindset.
